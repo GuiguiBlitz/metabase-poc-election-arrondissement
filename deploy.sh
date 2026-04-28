@@ -11,7 +11,7 @@
 
 set -euo pipefail
 
-ACR="${ACR:-your-acr.azurecr.io}"
+ACR="${ACR:?ACR is required — e.g. your-acr.azurecr.io}"
 SETUP_IMAGE="$ACR/elections-setup:latest"
 K8S_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/k8s" && pwd)"
 NAMESPACE="metabase-poc"

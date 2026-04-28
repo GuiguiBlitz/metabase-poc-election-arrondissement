@@ -20,7 +20,7 @@ ROOT = Path(__file__).parent.parent
 GENERATED_CSV = ROOT / "csv_generated" / "candidats_results.csv"
 BUREAUVOTE_CSV = ROOT / "data" / "bureauvote.csv"
 
-PG_HOST     = "your-server.postgres.database.azure.com"
+PG_HOST     = os.environ.get("PG_HOST", "your-server.postgres.database.azure.com")
 PG_DB       = "elections"
 ADMIN_USER  = os.environ.get("PG_ADMIN_USER", "pgadmin")
 ADMIN_PASS  = os.environ["PG_PWD_AZURE_ORANGE"]

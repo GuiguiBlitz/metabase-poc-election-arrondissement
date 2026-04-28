@@ -6,7 +6,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-PG_HOST="your-server.postgres.database.azure.com"
+PG_HOST="${PG_HOST:?PG_HOST is required — e.g. your-server.postgres.database.azure.com}"
 PG_DB="elections"
 PG_ADMIN_USER="${PG_ADMIN_USER:-pgadmin}"
 PG_ADMIN_PASS="${PG_PWD_AZURE_ORANGE:?PG_PWD_AZURE_ORANGE is required}"
