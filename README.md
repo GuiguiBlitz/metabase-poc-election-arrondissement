@@ -4,50 +4,11 @@ A self-contained Docker Compose stack for exploring French elections data with [
 
 ## Data
 
-```SQL
-SELECT sum(c.voix) as voix, "id_election", "nuance" , "liste" , "libelle_abrege_liste", b.nom, b.adresse, b.codepost, b.commune ,b."the_geom"
-FROM "candidats_results" c
-LEFT JOIN "bureauvote" b on c."code_bv"::integer = b."num"
-where code_departement = '69'
-group by "id_election", "code_departement", "code_commune" , code_bv, c."nom" , prenom, "nuance" , "liste" , "libelle_abrege_liste", b.nom, b.adresse, b.codepost, b.commune ,b."the_geom"
-LIMIT 200
-```
+Data from :
 
-```SQL
-SELECT
-  sum(c.voix) AS voix,
-  "id_election",
-  "nuance",
-  "liste",
-  "libelle_abrege_liste",
-  b.nom,
-  b.adresse,
-  b.codepost,
-  b.commune,
-  b."the_geom"
-FROM
-  "candidats_results" c
-  LEFT JOIN "bureauvote" b ON c."code_bv"::integer = b."num"
-WHERE
-  code_departement = '69' and  b.codepost in ({{Arrondissement}})
-GROUP BY
-  "id_election",
-  "code_departement",
-  "code_commune",
-  code_bv,
-  c."nom",
-  prenom,
-  "nuance",
-  "liste",
-  "libelle_abrege_liste",
-  b.nom,
-  b.adresse,
-  b.codepost,
-  b.commune,
-  b."the_geom"
-LIMIT
-  200
-```
+- https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-second-tour
+- https://www.data.gouv.fr/datasets/elections-municipales-2026-resultats-du-premier-tour
+- https://www.data.gouv.fr/datasets/bureaux-de-vote-de-la-commune-de-lyon
 
 ## Services
 
