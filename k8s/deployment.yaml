@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: metabase-poc-deployment
+  namespace: metabase-poc
+  labels:
+    app: metabase-poc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: metabase-poc
+  template:
+    metadata:
+      labels:
+        app: metabase-poc
+    spec:
+      containers:
+      - name: metabase
+        image: metabase/metabase:latest
+        ports:
+        - containerPort: 3000
+        env:
+        - name: MB_DB_TYPE
+          value: h2
+        - name: MB_DB_FILE
+          value: /metabase-data/metabase.db
+        volumeMounts:
+        - name: metabase-data
+          mountPath: /metabase-data
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 60
+          periodSeconds: 15
+          failureThreshold: 20
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: 3000
+          initialDelaySeconds: 120
+          periodSeconds: 20
+          failureThreshold: 3
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "1"
+            memory: "2Gi"
+      volumes:
+      - name: metabase-data
+        persistentVolumeClaim:
+          claimName: metabase-poc-data
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: metabase-poc-data
+  namespace: metabase-poc
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi

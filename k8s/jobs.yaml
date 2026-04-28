@@ -1,0 +1,154 @@
+# ── metabase-setup Job ────────────────────────────────────────────────────────
+# Creates admin account + registers the Elections DB. Idempotent.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: metabase-setup
+  namespace: metabase-poc
+  labels:
+    app: metabase-poc
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+      - name: wait-for-metabase
+        image: curlimages/curl:latest
+        command:
+        - sh
+        - -c
+        - |
+          until curl -sf http://metabase-poc-service/api/health | grep -q '"status":"ok"'; do
+            echo "[wait] Metabase not ready, retrying in 10s..."
+            sleep 10
+          done
+          echo "[wait] Metabase is healthy."
+      containers:
+      - name: setup
+        image: alpine:latest
+        command: [sh, /scripts/setup.sh]
+        env:
+        - name: METABASE_URL
+          value: http://metabase-poc-service
+        - name: MB_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-email
+        - name: MB_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-password
+        - name: PG_HOST
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: pg-host
+        - name: PG_PORT
+          value: "5432"
+        - name: PG_DB
+          value: elections
+        - name: PG_USER
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: pg-user
+        - name: PG_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: pg-password
+        - name: PG_SSL
+          value: "true"
+        volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "100m"
+            memory: "128Mi"
+      volumes:
+      - name: scripts
+        configMap:
+          name: metabase-setup-scripts
+          defaultMode: 0755
+---
+# ── dashboard-setup Job ───────────────────────────────────────────────────────
+# Creates both public dashboards. Idempotent — skips if already exist.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: dashboard-setup
+  namespace: metabase-poc
+  labels:
+    app: metabase-poc
+spec:
+  ttlSecondsAfterFinished: 300
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+      - name: wait-for-metabase-auth
+        image: curlimages/curl:latest
+        env:
+        - name: MB_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-email
+        - name: MB_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-password
+        command:
+        - sh
+        - -c
+        - |
+          until curl -sf -X POST http://metabase-poc-service/api/session \
+            -H "Content-Type: application/json" \
+            -d "{\"username\":\"$MB_ADMIN_EMAIL\",\"password\":\"$MB_ADMIN_PASSWORD\"}" \
+            | grep -q '"id"'; do
+            echo "[wait] Auth not ready, retrying in 15s..."
+            sleep 15
+          done
+          echo "[wait] Auth ready."
+      containers:
+      - name: create-dashboards
+        image: ghcr.io/astral-sh/uv:python3.12-bookworm-slim
+        command: [uv, run, --script, /scripts/create_dashboard.py]
+        env:
+        - name: METABASE_URL
+          value: http://metabase-poc-service
+        - name: MB_ADMIN_EMAIL
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-email
+        - name: MB_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: elections-secrets
+              key: mb-admin-password
+        volumeMounts:
+        - name: scripts
+          mountPath: /scripts
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "128Mi"
+          limits:
+            cpu: "200m"
+            memory: "512Mi"
+      volumes:
+      - name: scripts
+        configMap:
+          name: metabase-setup-scripts
+          defaultMode: 0755
